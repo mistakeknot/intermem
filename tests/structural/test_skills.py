@@ -23,8 +23,8 @@ def test_skill_count(skills_dir):
         d for d in skills_dir.iterdir()
         if d.is_dir() and (d / "SKILL.md").exists()
     )
-    assert len(dirs) == 2, (
-        f"Expected 2 skills, found {len(dirs)}: {[d.name for d in dirs]}"
+    assert len(dirs) == 3, (
+        f"Expected 3 skills (aleph-memory + synthesize/tidy shims), found {len(dirs)}: {[d.name for d in dirs]}"
     )
 
 
@@ -37,3 +37,25 @@ def test_skill_has_frontmatter(skill_dir):
     assert fm.get("description"), (
         f"{skill_dir.name}/SKILL.md frontmatter missing 'description'"
     )
+
+
+def test_aleph_memory_and_shims_contract(skills_dir):
+    """aleph-memory stays within budget, documents live-state, and legacy skills redirect cleanly."""
+    import re
+
+    am = skills_dir / "aleph-memory"
+    full_text = (am / "SKILL.md").read_text(encoding="utf-8")
+    compact_text = (am / "SKILL-compact.md").read_text(encoding="utf-8")
+    assert len(full_text.encode("utf-8")) <= 5120
+    assert len(compact_text.encode("utf-8")) <= 2048
+    for token in ("synthesize", "tidy", "live-state", "recall", "index-solutions.sh", "clavain:engineering-docs"):
+        assert token in full_text, f"aleph-memory missing {token!r}"
+    for text in (full_text, compact_text):
+        assert not re.search(r"/(?:home|Users|root)/[A-Za-z0-9._-]+/", text)
+        assert "intersense" not in text.lower()
+
+    for shim in ("synthesize", "tidy"):
+        stext = (skills_dir / shim / "SKILL.md").read_text(encoding="utf-8")
+        assert len(stext.encode("utf-8")) <= 2048
+        assert "intermem:aleph-memory" in stext
+        assert "deprecated" in stext.lower()
