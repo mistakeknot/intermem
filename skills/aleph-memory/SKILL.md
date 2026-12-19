@@ -1,59 +1,59 @@
 ---
 name: aleph-memory
-description: Unified memory & institutional-knowledge lifecycle — synthesize stable auto-memory facts, tidy MEMORY.md, verify live handoff state (live-state), recall solutions, and index/audit cross-repo docs/solutions; supersedes intermem:{synthesize,tidy}, interknow:recall, and interlearn.
+description: Unified memory & institutional-knowledge lifecycle — synthesize stable auto-memory facts, tidy MEMORY.md, inspect live handoff state (live-state), recall solutions, and audit cross-repo docs/solutions; supersedes intermem:{synthesize,tidy}, interknow:recall, and interlearn.
 ---
 
 # Aleph Memory — Synthesis, Tidy, Live-State & Knowledge Recall
 
-Manage durable agent memory and institutional knowledge across five deterministic modes — **`synthesize`**, **`tidy`**, **`live-state`**, **`recall`**, and **`index` / `audit`** — while keeping `clavain:engineering-docs` as the canonical writer for new solved-problem writeups.
+Manage durable memory and institutional knowledge across five modes — **`synthesize`**, **`tidy`**, **`live-state`**, **`recall`**, and **`index` / `audit`** — while `clavain:engineering-docs` remains the canonical writer for new solved-problem docs.
 
-## Mode Selection
+## Portable CLI Invocation (CRITICAL: Stay in `$PROJECT_DIR`)
 
-| Mode | Command / Backing Engine | Purpose |
-|---|---|---|
-| **`synthesize`** (default) | `uv run python -m intermem --project-dir <dir> --validate --json` | Graduate auto-memory facts stable across 3+ snapshots into `AGENTS.md`/`CLAUDE.md` with batch user approval; also supports `sweep` and `query` |
-| **`tidy`** | `uv run python -m intermem tidy --project-dir <dir> [--apply]` | Extract oversized `MEMORY.md` sections (`>15` lines, budget `120`) into linked topic files and detect stale counts |
-| **`live-state`** | `uv run python -m intermem live-state <note> [--bead-prefix ...] [--bd-dir ...]` | Non-destructively verify handoff notes against live Beads/git/filesystem/wait state without editing the note |
-| **`recall`** | `qmd:vsearch` (fallback: keyword scan over `docs/solutions/**/*.md`) | Retrieve relevant institutional patterns before reviews or debugging |
-| **`index` / `audit`** | `interlearn` `scripts/index-solutions.sh` + workspace `bd` 1.1+ | Rebuild cross-repo `docs/solutions/index.json`, search across modules, and audit closed-bead reflect coverage |
-
-Resolve `INTERMEM_DIR` portably (never hardcode machine paths):
+Resolve `INTERMEM_DIR` portably and invoke `uv run --project "$INTERMEM_DIR"` **from `$PROJECT_DIR`** — NEVER `cd "$INTERMEM_DIR"` first, or relative paths (`./AGENTS.md`, `<note.md>`, `--out`) will resolve against the plugin directory instead of the project:
 
 ```bash
 INTERMEM_DIR="${CLAUDE_PLUGIN_ROOT:-$(find "${HOME}/.claude/plugins/cache" -path '*/intermem/*/pyproject.toml' -not -path '*/tests/*' -printf '%h\n' 2>/dev/null | sort -V | tail -1)}"
 ```
 
-## Mode 1: `synthesize` (Graduate Auto-Memory → `AGENTS.md` / `CLAUDE.md`)
+## Mode Selection
 
-1. Run `(cd "$INTERMEM_DIR" && uv run python -m intermem --project-dir "$PROJECT_DIR" --validate --json)`.
-   - Flags: `--validate` (filter deleted-file citations), `--no-validate`, `--validate-only` (check already-promoted entries), `--project-root <path>`, `--max-candidates N` (default 10, `0`=unlimited), `--dry-run`.
-   - Maintenance subcommands: `sweep` (re-validate, apply decay, demote stale) and `query [--search <kw> | --topics | --demoted]`.
-2. **First run:** Records baseline `.intermem/stability.jsonl` with 0 promotions; re-run after 3+ snapshots.
-3. **Batch approval:** Present numbered candidates grouped by target file (`AGENTS.md` for architecture/workflows/facts; `CLAUDE.md` for Claude Code tool preferences only; default to `AGENTS.md` when unsure) before promoting and pruning.
+| Mode | Command / Backing Engine | Summary |
+|---|---|---|
+| **`synthesize`** (default) | `uv run --project "$INTERMEM_DIR" python -m intermem --project-dir . --validate --json` | Snapshot stability & report candidate counts; also `sweep` (in-place) and `query` |
+| **`tidy`** | `uv run --project "$INTERMEM_DIR" python -m intermem tidy --project-dir . [--apply]` | Preview/extract oversized `MEMORY.md` sections (`>15L`, budget `120`) & stale counts |
+| **`live-state`** | `uv run --project "$INTERMEM_DIR" python -m intermem live-state <note.md> [...]` | Non-destructively prints Markdown live state alongside cited refs (no verdicts) |
+| **`recall`** | qmd MCP `query` (fallback: keyword scan of `docs/solutions/**/*.md`) | Retrieve prior patterns before reviews or debugging |
+| **`index` / `audit`** | `docs/solutions/` scan + workspace `bd` 1.1+ | Search cross-repo solutions & check closed-bead reflect/solution coverage |
+
+Load [references/modes.md](references/modes.md) for full companion-path resolution, flags, and operational caveats.
+
+## Mode 1: `synthesize` (Auto-Memory Graduation, `sweep`, `query`)
+
+- Run from `$PROJECT_DIR`: `uv run --project "$INTERMEM_DIR" python -m intermem --project-dir . --validate --json` (`--validate`, `--no-validate`, `--validate-only`, `--project-root`, `--max-candidates N`, `--dry-run`).
+- **Actual CLI behavior:** Default and `--dry-run` runs record snapshots and emit counts only (`candidates_count`, `promoted_count: 0`, `candidates_deferred`) without listing candidate text or promoting. Read auto-memory files (or run `query --search/--topics/--demoted`) to review entries with the user before updating `AGENTS.md` (architecture/facts) or `CLAUDE.md` (Claude tool config only).
+- **Do NOT blindly pass `--auto-approve`:** it promotes *all* candidates unconditionally to the first target doc with no selective approval; require explicit user sign-off first.
+- **`sweep` warning:** `sweep --project-dir .` mutates promoted files in place with **no `--dry-run`**.
 
 ## Mode 2: `tidy` (Housekeep `MEMORY.md`)
 
-1. Always preview first: `(cd "$INTERMEM_DIR" && uv run python -m intermem tidy --project-dir "$PROJECT_DIR" --json)`.
-2. Review proposed section extractions (`--budget 120`, `--section-threshold 15`; protects `## Quick Reference` and `## Topic Files`) and stale-count drift findings.
-3. Apply only after review: re-run with `--apply`.
+Preview first from `$PROJECT_DIR`: `uv run --project "$INTERMEM_DIR" python -m intermem tidy --project-dir . --json` (`--budget 120`, `--section-threshold 15`; protects `## Quick Reference` and `## Topic Files`). Re-run with `--apply` only after review.
 
-## Mode 3: `live-state` (Verify Handoff Notes Against Live Reality)
+## Mode 3: `live-state` (Inspect Live Handoff Context)
 
-Run `(cd "$INTERMEM_DIR" && uv run python -m intermem live-state <note.md> [--bead-prefix <pfx>] [--bd-dir <tracker-root>] [--waits <waits.json>] [--out <report.md>] [--json])`.
-- Never modifies `<note.md>`. Reports verified vs drifted bead states, paths, and waits before resuming a handoff.
+Run from `$PROJECT_DIR`:
+`uv run --project "$INTERMEM_DIR" python -m intermem live-state <note.md> [--bead-prefix <pfx>] [--bd-dir <tracker-root>] [--waits <waits.json>] [--out <report.md>]`
+Never modifies `<note.md>`; prints Markdown live values for operator comparison (no pass/fail verdicts).
 
 ## Mode 4: `recall` (Retrieve Solutions & Patterns)
 
-1. Check `qmd:status`; if available, run `qmd:vsearch query="<topic>" path="docs/solutions" top_k=10`. Otherwise keyword-scan `docs/solutions/**/*.md` (excluding `INDEX.md`, `critical-patterns.md`, `search-surfaces.md`, and `archive/`).
-2. Fall back to `config/knowledge/*.md` only if `docs/solutions/` returns no matches.
-3. Rank by recency (`lastConfirmed`) and `provenance: independent` over `primed`; present top 5 concise findings.
+1. If qmd MCP is available, call **`query`** (`searches`, `collections`, `limit`) against `docs/solutions`.
+2. **Fallback (on any qmd error, absence, or empty hit):** keyword-scan `docs/solutions/**/*.md` (excluding `INDEX.md`, `critical-patterns.md`, `search-surfaces.md`, `archive/`). Check `${INTERKNOW_ROOT}/config/knowledge/*.md` only if `docs/solutions/` has no matches.
+3. Rank top 5 by recent `lastConfirmed` and `provenance: independent` over `primed`.
 
-## Mode 5: `index` & `audit` (Cross-Repo Solutions & Reflect Coverage)
+## Mode 5: `index` & `audit`
 
-- **Index:** Run `bash "$INTERLEARN_ROOT/scripts/index-solutions.sh" "$MONOREPO_ROOT"` (never auto-commit generated `docs/solutions/INDEX.md` or `index.json`).
-- **Search:** Query `docs/solutions/index.json` (tag > title > path), falling back to full-text grep across `*/docs/solutions/*.md`.
-- **Reflect audit:** From the workspace Beads tracker root (`bd` 1.1+), compare `bd list --status=closed` against `bd state "<bead-id>" sprint_artifacts` (`reflect`) and `index.json` bead mentions; report uncovered closed beads.
+See [references/modes.md](references/modes.md). Legacy `index-solutions.sh` expects the older `hub/ plugins/ services/ infra/ docs/` layout and may fail on `interverse/`/`apps/` layouts — fall back to direct `*/docs/solutions/*.md` scanning and never auto-commit generated indexes.
 
 ## Legacy Compatibility
 
-Supersedes `intermem:synthesize`, `intermem:tidy`, `interknow:recall`, and `interlearn:interlearn`. For documenting a newly solved problem, use `clavain:engineering-docs` (supersedes deprecated `interknow:compound`).
+Supersedes `intermem:synthesize`, `intermem:tidy`, `interknow:recall`, and `interlearn:interlearn`. Use `clavain:engineering-docs` to author new solution docs.

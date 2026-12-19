@@ -13,4 +13,4 @@ description: Deprecated compatibility shim redirecting to intermem:aleph-memory 
 
 ## Minimal Inline Fallback
 
-Preview with `uv run python -m intermem tidy --project-dir "$PROJECT_DIR" --json` (`--budget 120`, `--section-threshold 15`), inspect extracted sections and stale-count drift, then run with `--apply` after review.
+From `$PROJECT_DIR`, preview with `uv run --project "${CLAUDE_PLUGIN_ROOT}" python -m intermem tidy --project-dir . --json` (`--budget 120`, `--section-threshold 15`), inspect extracted sections and stale-count drift, then run with `--apply` after review.

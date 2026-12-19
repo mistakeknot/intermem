@@ -13,4 +13,4 @@ description: Deprecated compatibility shim redirecting to intermem:aleph-memory 
 
 ## Minimal Inline Fallback
 
-Run `uv run python -m intermem --project-dir "$PROJECT_DIR" --validate --json` from `${CLAUDE_PLUGIN_ROOT}`, present numbered candidates for batch approval (routing facts to `AGENTS.md` and Claude tool prefs to `CLAUDE.md`), and promote only approved entries.
+From `$PROJECT_DIR`, run `uv run --project "${CLAUDE_PLUGIN_ROOT}" python -m intermem --project-dir . --validate --json` (records snapshots and returns candidate counts; inspect auto-memory files before promoting, and do not pass `--auto-approve` without explicit user sign-off).
